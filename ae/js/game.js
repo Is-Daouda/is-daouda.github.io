@@ -1,4 +1,4 @@
-const C = document.getElementById("c"),
+            const C = document.getElementById("c"),
                 T = 45;
             let q = C.getContext("2d");
             let R = 12;
@@ -331,7 +331,7 @@ const C = document.getElementById("c"),
             function zmp3get(k) {
                 if (ZMP3.a[k]) return ZMP3.a[k];
                 try {
-                    if (!ZMP3.d) ZMP3.d = JSON.parse(document.getElementById("zmp3d").textContent);
+                    if (!ZMP3.d) ZMP3.d = window.ZMP3_DATA || JSON.parse(document.getElementById("zmp3d").textContent);
                     const bin = atob(ZMP3.d[k]), u = new Uint8Array(bin.length);
                     for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
                     const el = new Audio(URL.createObjectURL(new Blob([u], { type: "audio/mpeg" })));
@@ -8859,6 +8859,8 @@ ${[0, 1, 2].map((i) => { const a = (T / 6.2832) * 6.2832 + i * 2.094; return `<c
                     "→",
                 ],
                 ZTR = [
+                    ["Connecté • ", "Connected • "],
+                    ["Classement indisponible", "Leaderboard unavailable"],
                     ["Niveau verrouillé : il faut ", "Level locked: you need "],
                     [" (tu en as ", " (you have "],
                     ["NIVEAU VERROUILLÉ", "LEVEL LOCKED"],
@@ -9317,14 +9319,6 @@ ${[0, 1, 2].map((i) => { const a = (T / 6.2832) * 6.2832 + i * 2.094; return `<c
                         "Hanging building: destroy the support crates so the blocks fall into the gap.",
                     ],
                     [
-                        "Firebase non configuré : choisis « Configurer Firebase » et colle l’URL de ta Realtime Database.",
-                        "Firebase not set up: choose “Set up Firebase” and paste your Realtime Database URL.",
-                    ],
-                    [
-                        "Firebase non configuré : choisis « Configurer Firebase » et colle l'URL de ta Realtime Database.",
-                        "Firebase not set up: choose “Set up Firebase” and paste your Realtime Database URL.",
-                    ],
-                    [
                         "L’eau tombe de partout et chante entre les rochers. Franchis les chutes, nage dans les bassins.",
                         "Water falls everywhere and sings between the rocks. Cross the falls, swim in the pools.",
                     ],
@@ -9663,8 +9657,6 @@ ${[0, 1, 2].map((i) => { const a = (T / 6.2832) * 6.2832 + i * 2.094; return `<c
                     ["Aucun fantôme disponible", "No ghost available"],
                     ["Effacer la sauvegarde ?", "Erase save?"],
                     ["★ Toutes les pièces   ", "★ All coins   "],
-                    ["Connecté à Firebase • ", "Connected to Firebase • "],
-                    ["Firebase non configuré", "Firebase not set up"],
                     ["Gardienne des Pierres", "Keeper of Stones"],
                     ["Masque de la Pyramide", "Pyramid Mask"],
                     ["Touche pour continuer", "Press any key to continue"],
@@ -9687,7 +9679,6 @@ ${[0, 1, 2].map((i) => { const a = (T / 6.2832) * 6.2832 + i * 2.094; return `<c
                     ["Masque des Ancêtres", "Mask of the Ancestors"],
                     ["  •  niveau du jour", "  •  daily level"],
                     ["Manette détectée : ", "Gamepad detected: "],
-                    ["Configurer Firebase", "Set up Firebase"],
                     ["Crocodile Colossal", "Colossal Crocodile"],
                     ["Masque de la Forêt", "Forest Mask"],
                     ["  (niveau du jour)", "  (daily level)"],
@@ -13106,13 +13097,11 @@ ${[0, 1, 2].map((i) => { const a = (T / 6.2832) * 6.2832 + i * 2.094; return `<c
                           : "#ffffffaa";
                 q.fillText(
                     st2 == "ok"
-                        ? "Connecté à Firebase • " +
-                              ZMP.tot +
-                              (ZMP.tot > 1 ? " temps" : " temps")
+                        ? "Connecté • " + ZMP.tot + " temps"
                         : st2 == "err"
                           ? "Hors ligne"
                           : st2 == "nocfg"
-                            ? "Firebase non configuré"
+                            ? "Classement indisponible"
                             : st2 == "lock"
                               ? "Niveau non débloqué"
                               : "Chargement…",
@@ -22402,3 +22391,4 @@ ${[0, 1, 2].map((i) => { const a = (T / 6.2832) * 6.2832 + i * 2.094; return `<c
                 requestAnimationFrame(loop);
             }
             requestAnimationFrame(loop);
+        

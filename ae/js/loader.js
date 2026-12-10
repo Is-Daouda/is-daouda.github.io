@@ -1,4 +1,4 @@
-(function () {
+            (function () {
                 var el = document.getElementById("zload");
                 if (!el) return;
                 var $ = function (i) { return document.getElementById(i); };
@@ -271,3 +271,4 @@
                     finish();
                 })();
             })();
+        

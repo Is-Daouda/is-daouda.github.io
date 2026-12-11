@@ -3316,6 +3316,7 @@
                     }
                     return 1;
                 }
+                if (ZNM.on) return zNmKey(e); // saisie du pseudo : M, F… sont des lettres, pas des raccourcis
                 if (c == "KeyM") {
                     if (!e.repeat) setMU();
                     return 1;
@@ -12734,27 +12735,219 @@ ${[0, 1, 2].map((i) => { const a = (T / 6.2832) * 6.2832 + i * 2.094; return `<c
                     q.lineWidth = 1;
                 }
             }
-            function zmpName() {
-                try {
-                    const n = prompt(
-                        CFG.lang == "en"
-                            ? "Your name (14 characters max):"
-                            : "Ton pseudo (14 caractères max) :",
-                        zpname(),
-                    );
-                    if (n != null) {
-                        const t = n
-                            .replace(/[^\p{L}\p{N} _.\-]/gu, "")
-                            .trim()
-                            .slice(0, 14);
-                        if (t) {
+            // ===== Saisie du pseudo (multijoueur) : champ de texte et clavier dessinés dans le jeu (aucune fenêtre du navigateur) =====
+            const ZNM = { on: 0, txt: "", t: 0, kx: 0, ky: 1, caps: 1 },
+                ZNM_OK = /[\p{L}\p{N} _.\-]/u;
+            function zNmLay() {
+                const fr = CFG.lang != "en",
+                    U = 50,
+                    G = 6,
+                    H = 44,
+                    Y0 = 168,
+                    ch = (s) => s.split("").map((c) => ({ k: c, t: "c" }));
+                const rows = [
+                    ch("1234567890"),
+                    ch(fr ? "AZERTYUIOP" : "QWERTYUIOP"),
+                    ch(fr ? "QSDFGHJKLM" : "ASDFGHJKL"),
+                    ch((fr ? "WXCVBN" : "ZXCVBNM") + "_.-"),
+                    [
+                        { k: "⇧", t: "shift", w: 2 },
+                        { k: zbootL("Espace", "Space"), t: "space", w: 6 },
+                        { k: "⌫", t: "back", w: 2 },
+                    ],
+                ];
+                rows.forEach((r, i) => {
+                    const ws = r.map((o) => (o.w || 1) * U + ((o.w || 1) - 1) * G),
+                        tw = ws.reduce((a, b) => a + b, 0) + (r.length - 1) * G;
+                    let x = 480 - tw / 2;
+                    r.forEach((o, j) => {
+                        o.w = ws[j];
+                        o.x = x;
+                        o.y = Y0 + i * (H + G);
+                        o.h = H;
+                        x += ws[j] + G;
+                    });
+                });
+                rows.push([
+                    { k: zbootL("Annuler", "Cancel"), t: "cancel", x: 250, y: 440, w: 210, h: 44 },
+                    { k: zbootL("Valider", "Confirm"), t: "ok", x: 500, y: 440, w: 210, h: 44 },
+                ]);
+                return rows;
+            }
+            function zNmAdd(ch) {
+                if ([...ZNM.txt].length < 14 && ZNM_OK.test(ch)) {
+                    ZNM.txt += ch;
+                    bp(620, 0.03);
+                } else bp(200, 0.05, "square", 0.05);
+            }
+            function zNmDel() {
+                if (!ZNM.txt) return;
+                ZNM.txt = [...ZNM.txt].slice(0, -1).join("");
+                bp(420, 0.03);
+            }
+            function zNmDone(ok) {
+                if (ok) {
+                    const t = ZNM.txt.replace(/[^\p{L}\p{N} _.\-]/gu, "").trim().slice(0, 14);
+                    if (t) {
+                        try {
                             localStorage.setItem("kofi_name", t);
-                            toast("Pseudo : " + t);
+                        } catch (e) {}
+                        toast("Pseudo : " + t);
+                    }
+                }
+                ZNM.on = 0;
+                bp(ok ? 660 : 300, 0.06);
+            }
+            function zNmPress(o) {
+                if (!o) return;
+                if (o.t == "c") {
+                    zNmAdd(/^[a-z]$/i.test(o.k) ? (ZNM.caps ? o.k.toUpperCase() : o.k.toLowerCase()) : o.k);
+                    ZNM.caps = 0;
+                } else if (o.t == "space") {
+                    zNmAdd(" ");
+                    ZNM.caps = 1;
+                } else if (o.t == "back") zNmDel();
+                else if (o.t == "shift") {
+                    ZNM.caps = ZNM.caps ? 0 : 1;
+                    bp(500, 0.04);
+                } else if (o.t == "ok") zNmDone(1);
+                else if (o.t == "cancel") zNmDone(0);
+            }
+            function zmpName() {
+                const cur = zpname();
+                ZNM.on = 1;
+                ZNM.txt = /^Ezo\d{3}$/.test(cur) ? "Ezo" : cur; // pseudo par défaut : Ezo (le pseudo choisi s'il y en a déjà un)
+                ZNM.caps = 0;
+                ZNM.t = 0;
+                ZNM.ky = 1;
+                ZNM.kx = 0;
+            }
+            function zNmKey(e) {
+                const c = e.code,
+                    k = typeof e.key == "string" ? e.key : null, // clavier réel : on tape ; manette : on choisit une touche à l'écran
+                    rows = zNmLay();
+                if (e.preventDefault && !(e.ctrlKey || e.metaKey) && e.cancelable !== false) e.preventDefault();
+                if (e.ctrlKey || e.metaKey || e.altKey) return 1;
+                if (c == "Escape") {
+                    if (!e.repeat) zNmDone(0);
+                    return 1;
+                }
+                if (c == "Backspace") {
+                    zNmDel();
+                    return 1;
+                }
+                if (/^Arrow/.test(c)) {
+                    const dx = c == "ArrowRight" ? 1 : c == "ArrowLeft" ? -1 : 0,
+                        dy = c == "ArrowDown" ? 1 : c == "ArrowUp" ? -1 : 0,
+                        cur = rows[ZNM.ky][ZNM.kx],
+                        cx = cur.x + cur.w / 2;
+                    if (dy) {
+                        ZNM.ky = (ZNM.ky + dy + rows.length) % rows.length;
+                        let best = 0,
+                            bd = 1e9;
+                        rows[ZNM.ky].forEach((o, j) => {
+                            const d = Math.abs(o.x + o.w / 2 - cx);
+                            if (d < bd) (bd = d), (best = j);
+                        });
+                        ZNM.kx = best;
+                    } else {
+                        const n = rows[ZNM.ky].length;
+                        ZNM.kx = (ZNM.kx + dx + n) % n;
+                    }
+                    bp(500, 0.03);
+                    return 1;
+                }
+                if (c == "Enter" || c == "NumpadEnter") {
+                    if (e.repeat) return 1;
+                    if (k === null) zNmPress(rows[ZNM.ky][ZNM.kx]);
+                    else zNmDone(1);
+                    return 1;
+                }
+                if (k === null) {
+                    if (c == "Space" && !e.repeat) zNmPress(rows[ZNM.ky][ZNM.kx]);
+                    return 1;
+                }
+                if (k.length == 1) {
+                    zNmAdd(k);
+                    ZNM.caps = 0;
+                }
+                return 1;
+            }
+            function zNmPt(x, y, dn) {
+                const rows = zNmLay();
+                for (let i = 0; i < rows.length; i++)
+                    for (let j = 0; j < rows[i].length; j++) {
+                        const o = rows[i][j];
+                        if (x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + o.h) {
+                            ZNM.ky = i;
+                            ZNM.kx = j;
+                            if (dn) zNmPress(o);
+                            return 1;
                         }
                     }
-                } catch (e) {
-                    toast("Saisie impossible ici");
+                return 1;
+            }
+            function zNmDraw() {
+                ZNM.t++;
+                q.save();
+                q.fillStyle = "#000c";
+                q.fillRect(0, 0, 960, 540);
+                q.fillStyle = "#0b0d14f4"; // fond opaque : l’écran multijoueur ne transparaît plus derrière le clavier
+                q.beginPath();
+                q.roundRect(170, 22, 620, 490, 18);
+                q.fill();
+                zglass(170, 22, 620, 490, "#ffd23acc", 18);
+                ttl(zbootL("TON PSEUDO", "YOUR NAME"), 480, 76, 34, "#fff3b0", "#ff9a1a");
+                // champ de texte
+                q.fillStyle = "#0b0d14";
+                q.beginPath();
+                q.roundRect(230, 94, 500, 56, 14);
+                q.fill();
+                q.strokeStyle = "#ffd23a";
+                q.lineWidth = 3;
+                q.stroke();
+                q.lineWidth = 1;
+                q.textAlign = "center";
+                q.font = "bold 28px " + FNT;
+                const P = CanvasRenderingContext2D.prototype,
+                    shown = ZNM.txt || "Ezo"; // le texte saisi n'est jamais traduit
+                q.fillStyle = ZNM.txt ? "#fff" : "#ffffff55";
+                P.fillText.call(q, shown, 480, 132);
+                if (Math.floor(ZNM.t / 30) % 2 == 0) {
+                    const w = ZNM.txt ? P.measureText.call(q, ZNM.txt).width : 0;
+                    q.fillStyle = "#ffd23a";
+                    q.fillRect(480 + w / 2 + 3, 106, 3, 32);
                 }
+                q.font = "13px " + FNT;
+                q.textAlign = "right";
+                q.fillStyle = "#ffffff99";
+                q.fillText([...ZNM.txt].length + "/14", 716, 142);
+                // clavier
+                const rows = zNmLay();
+                rows.forEach((r, i) =>
+                    r.forEach((o, j) => {
+                        const on = ZNM.ky == i && ZNM.kx == j,
+                            big = o.t == "ok" || o.t == "cancel";
+                        q.fillStyle = on ? "#ffd23a" : big ? "#1d2440" : "#0b0d14cc";
+                        q.beginPath();
+                        q.roundRect(o.x, o.y, o.w, o.h, big ? o.h / 2 : 10);
+                        q.fill();
+                        q.strokeStyle = on ? "#fff6c0" : o.t == "ok" ? "#ffd23a99" : "#ffffff33";
+                        q.lineWidth = 2;
+                        q.stroke();
+                        q.lineWidth = 1;
+                        q.fillStyle = on ? "#2a1605" : o.t == "shift" && ZNM.caps ? "#ffd23a" : "#fff";
+                        q.font = "bold " + (o.t == "c" || o.t == "back" || o.t == "shift" ? 22 : 18) + "px " + FNT;
+                        q.textAlign = "center";
+                        const lab = o.t == "c" && /^[a-z]$/i.test(o.k) ? (ZNM.caps ? o.k.toUpperCase() : o.k.toLowerCase()) : o.k;
+                        q.fillText(lab, o.x + o.w / 2, o.y + o.h / 2 + 7);
+                    }),
+                );
+                q.fillStyle = "#ffffffaa";
+                q.font = "13px " + FNT;
+                q.textAlign = "center";
+                q.fillText(zbootL("14 caractères max  •  Entrée : valider  •  Échap : annuler", "14 characters max  •  Enter: confirm  •  Esc: cancel"), 480, 505);
+                q.restore();
             }
             function zmpAct(i) {
                 bp(660, 0.07);
@@ -12768,6 +12961,7 @@ ${[0, 1, 2].map((i) => { const a = (T / 6.2832) * 6.2832 + i * 2.094; return `<c
                 zmpLoad((ZMP.lv + d + NLV) % NLV);
             }
             function zmpKey(e) {
+                if (ZNM.on) return zNmKey(e);
                 const c = e.code,
                     u = /^(ArrowUp|KeyW)$/.test(c),
                     d = /^(ArrowDown|KeyS)$/.test(c),
@@ -12796,6 +12990,7 @@ ${[0, 1, 2].map((i) => { const a = (T / 6.2832) * 6.2832 + i * 2.094; return `<c
                 return 1;
             }
             function zmpPt(x, y, dn) {
+                if (ZNM.on) return zNmPt(x, y, dn);
                 if (x >= 20 && x <= 150 && y >= 20 && y <= 56) {
                     if (dn) {
                         UI.mp = 0;
@@ -13135,6 +13330,7 @@ ${[0, 1, 2].map((i) => { const a = (T / 6.2832) * 6.2832 + i * 2.094; return `<c
                     480,
                     526,
                 );
+                if (ZNM.on) zNmDraw();
             }
             // ===== HUD =====
             function zglass(x, y, w, hh, acc, r) {

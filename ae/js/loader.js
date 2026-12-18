@@ -1,3 +1,4 @@
+/* Écran de chargement */
             (function () {
                 var el = document.getElementById("zload");
                 if (!el) return;

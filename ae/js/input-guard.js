@@ -1,3 +1,4 @@
+/* Bloque les entrées pendant le chargement (levé par window.__zlUnblock) */
             (function () {
                 var ev = ["keydown", "keyup", "pointerdown", "pointerup", "mousedown", "mouseup", "touchstart", "touchend", "click", "wheel"];
                 function stop(e) { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); }

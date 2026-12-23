@@ -10329,8 +10329,8 @@ ${[0, 1, 2].map((i) => { const a = (T / 6.2832) * 6.2832 + i * 2.094; return `<c
                         "Cave: rocks are falling! Hold BOMB for 1.05 s then release while running: DASH, you keep running as long as you hold the direction.",
                     ],
                     [
-                        "↑ ↓ Entrée : choisir   •   F : plein écran   •   M : musique",
-                        "↑ ↓ Enter: select   •   F: fullscreen   •   E: editor   •   M: music",
+                        "↑ ↓ Entrée : choisir   •   F : plein écran",
+                        "↑ ↓ Enter: select   •   F: fullscreen",
                     ],
                     [
                         "Mur trop haut ! DOUBLE SAUT-BOMBE : saute, puis rappuie sur SAUT en l'air : +128 px, une fois par saut (coûte 1 bombe).",

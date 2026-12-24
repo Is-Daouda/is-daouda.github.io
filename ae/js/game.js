@@ -356,7 +356,7 @@
                 try {
                     let want = zmp3Want();
                     if (want && !zmp3get(want)) want = want == "g" ? ZMP3.map[lv] || null : null; // piste absente : repli
-                    const base = CFG ? Math.min(1, CFG.mus / 8) : 0;
+                    const base = CFG ? Math.min(1, (CFG.mus / 8) * 0.7) : 0; // musique ~30 % plus basse que les effets
                     // nouveau départ de niveau : sa piste repart du début (après une mort, elle reprend là où elle s'était arrêtée)
                     if (LS !== ZMP3.ls) {
                         ZMP3.ls = LS;
@@ -3355,7 +3355,7 @@
                     return 1;
                 }
                 if (ZNM.on) return zNmKey(e); // saisie du pseudo : M, F… sont des lettres, pas des raccourcis
-                if (c == "KeyM") {
+                if (e.key ? e.key.toLowerCase() == "m" : c == "KeyM") {
                     if (!e.repeat) setMU();
                     return 1;
                 }
@@ -3378,7 +3378,8 @@
                     if (UI.tc < ZTC - 30) UI.tc = Math.min(UI.tc, 28);
                     return 1;
                 }
-                const pg = c == "PageDown" ? 1 : c == "PageUp" ? -1 : 0,
+                const pg = 0, // PageUp/PageDown ne changent plus de niveau : le choix se fait uniquement dans l'écran de choix de niveau
+                    
                     u = /^(ArrowUp|KeyW)$/.test(c),
                     d = /^(ArrowDown|KeyS)$/.test(c),
                     lf = /^(ArrowLeft|KeyA|KeyQ|PageUp)$/.test(c),
@@ -4021,11 +4022,7 @@
                 );
                 q.font = "14px Trebuchet MS,Segoe UI,sans-serif";
                 q.fillStyle = "#ffffffcc";
-                q.fillText(
-                    "Pg▲ / Pg▼ : niveau précédent / suivant   •   Échap : reprendre",
-                    480,
-                    522,
-                );
+                q.fillText("Échap : reprendre", 480, 522);
             }
             // =====================================================================
             //  MISSIONS (remplacent le « niveau du jour ») ET ACCOMPLISSEMENTS (100)
@@ -5701,16 +5698,6 @@
                     q.textAlign = "center";
                     q.fillText(UI.tt, 480, 453);
                     q.globalAlpha = 1;
-                }
-                if ((st == 2 || st == 3) && !UI.pz) {
-                    q.font = "14px Trebuchet MS,Segoe UI,sans-serif";
-                    q.textAlign = "center";
-                    q.fillStyle = "#ffffffaa";
-                    q.fillText(
-                        "Pg▲ / Pg▼ : précédent / suivant",
-                        480,
-                        524,
-                    );
                 }
                 if (UI.fd > 0) {
                     q.globalAlpha = UI.fd / 24;
@@ -7860,44 +7847,43 @@
                 for (const s of zRP)
                     for (const r of s.ropes)
                         if (r !== zRA) {
-                            r.av -= 0.00235 * Math.sin(r.a);
+                            r.av -= (0.55 / r.L) * Math.sin(r.a);
                             r.av *= 0.997;
                             r.a += r.av;
                         }
                 if (!zRA && zRc <= 0 && !P.cl && P.inv < 60) {
                     const hx = P.x + 14,
                         hy = P.y + 8;
-                    a: for (const s of zRP)
-                        for (const r of s.ropes)
-                            for (let i = 0; i < 9; i++) {
-                                const d0 = r.L * (0.45 + (0.55 * i) / 8);
-                                if (
-                                    Math.hypot(
-                                        hx - (r.ax + d0 * Math.sin(r.a)),
-                                        hy - (s.by + d0 * Math.cos(r.a)),
-                                    ) < 24
-                                ) {
-                                    zRA = r;
-                                    zev("rope");
-                                    zRS = s;
-                                    zRL = Math.max(
-                                        50,
-                                        Math.min(
-                                            r.L,
-                                            Math.hypot(hx - r.ax, hy - s.by),
-                                        ),
-                                    );
-                                    r.a = Math.atan2(hx - r.ax, hy - s.by);
-                                    r.av =
-                                        (P.vx * Math.cos(r.a) -
-                                            P.vy * Math.sin(r.a)) /
-                                        zRL;
-                                    bp(300, 0.06, "triangle");
-                                    P.ab = 0; // s'accrocher à une corde redonne le double saut
-                                    P.sj = 0;
-                                    break a;
-                                }
+                    let bR = null,
+                        bS = null,
+                        bD = 1e9;
+                    for (const s of zRP)
+                        for (const r of s.ropes) {
+                            const dx = hx - r.ax,
+                                dy = hy - s.by,
+                                ux = Math.sin(r.a),
+                                uy = Math.cos(r.a),
+                                tt = Math.max(r.L * 0.45, Math.min(r.L, dx * ux + dy * uy)),
+                                dd = Math.hypot(dx - ux * tt, dy - uy * tt);
+                            if (dd < 26 && dd < bD) {
+                                bD = dd;
+                                bR = r;
+                                bS = s;
                             }
+                        }
+                    if (bR) {
+                        const r = bR,
+                            s = bS;
+                        zRA = r;
+                        zev("rope");
+                        zRS = s;
+                        zRL = Math.max(50, Math.min(r.L, Math.hypot(hx - r.ax, hy - s.by)));
+                        r.a = Math.atan2(hx - r.ax, hy - s.by);
+                        r.av = (P.vx * Math.cos(r.a) - P.vy * Math.sin(r.a)) / zRL;
+                        bp(300, 0.06, "triangle");
+                        P.ab = 0; // s'accrocher à une corde redonne le double saut
+                        P.sj = 0;
+                    }
                 }
                 if (zRA) {
                     const r = zRA,
@@ -7905,10 +7891,15 @@
                             (zka("r") || K.vr ? 1 : 0) -
                             (zka("l") || K.vl ? 1 : 0);
                     r.av -= (0.55 / zRL) * Math.sin(r.a);
-                    r.av += d * 0.0016;
-                    r.av *= 0.999;
-                    const na = r.a + r.av,
-                        nx = r.ax + zRL * Math.sin(na) - 14,
+                    r.av += d * (0.44 / zRL); // élan : même amplitude quelle que soit la longueur de la corde
+                    r.av *= 0.9992 - Math.min(0.003, r.av * r.av * 0.5); // frottements : légers, plus forts à grande vitesse
+                    let na = r.a + r.av;
+                    if (Math.abs(na) > 1.75) {
+                        // amplitude maximale (≈ 100°) : la corde se tend et renvoie le joueur
+                        na = Math.sign(na) * 1.75;
+                        r.av *= -0.25;
+                    }
+                    const nx = r.ax + zRL * Math.sin(na) - 14,
                         ny = zRS.by + zRL * Math.cos(na) - 8;
                     if (
                         zps(nx + 14, ny + 10) ||
@@ -7970,11 +7961,14 @@
                 const ax = r.ax - cam,
                     ex = ax + r.L * Math.sin(r.a),
                     ey = s.by + 6 + r.L * Math.cos(r.a);
-                q.strokeStyle = "#d8b878";
+                const bend = Math.max(-18, Math.min(18, r.av * r.L * 1.4)),
+                    cmx = (ax + ex) / 2 - Math.cos(r.a) * bend,
+                    cmy = (s.by + 6 + ey) / 2 + Math.sin(r.a) * bend;
+                q.strokeStyle = r === zRA ? "#f0d894" : "#d8b878";
                 q.lineWidth = 4;
                 q.beginPath();
                 q.moveTo(ax, s.by + 6);
-                q.lineTo(ex, ey);
+                q.quadraticCurveTo(cmx, cmy, ex, ey);
                 q.stroke();
                 q.strokeStyle = "#8a6a38";
                 q.lineWidth = 2;
@@ -8411,6 +8405,25 @@
                 q.ellipse(x, y, rx, ry, -0.5, 0, 7);
                 q.fill();
             }
+            // halo de danger (sprite mis en cache) : fait ressortir les ennemis sur n'importe quel fond
+            let zHaloC = null;
+            function zhalo(cx, cy, r, a) {
+                if (!zHaloC) {
+                    zHaloC = document.createElement("canvas");
+                    zHaloC.width = zHaloC.height = 64;
+                    const c = zHaloC.getContext("2d"),
+                        G = c.createRadialGradient(32, 32, 2, 32, 32, 32);
+                    G.addColorStop(0, "rgba(255,96,64,0.6)");
+                    G.addColorStop(0.55, "rgba(255,96,64,0.24)");
+                    G.addColorStop(1, "rgba(255,96,64,0)");
+                    c.fillStyle = G;
+                    c.fillRect(0, 0, 64, 64);
+                }
+                const ga = q.globalAlpha;
+                q.globalAlpha = ga * a;
+                q.drawImage(zHaloC, cx - r, cy - r, r * 2, r * 2);
+                q.globalAlpha = ga;
+            }
             function zenDraw(e, X) {
                 const ty = e.ty == null ? lv : e.ty,
                     d = e.d || 1,
@@ -8436,6 +8449,7 @@
                     );
                     q.fill();
                 }
+                zhalo(cx, cy, 36, 0.7 + 0.25 * Math.sin(fr / 12 + X * 0.05));
                 switch (ty) {
                     case 0:
                         zbl(cx, y + 22, 8, 8, "#f6e8c8");
@@ -10329,8 +10343,8 @@ ${[0, 1, 2].map((i) => { const a = (T / 6.2832) * 6.2832 + i * 2.094; return `<c
                         "Cave: rocks are falling! Hold BOMB for 1.05 s then release while running: DASH, you keep running as long as you hold the direction.",
                     ],
                     [
-                        "↑ ↓ Entrée : choisir   •   F : plein écran",
-                        "↑ ↓ Enter: select   •   F: fullscreen",
+                        "↑ ↓ Entrée : choisir   •   F : plein écran   •   M : musique",
+                        "↑ ↓ Enter: select   •   F: fullscreen   •   M: music",
                     ],
                     [
                         "Mur trop haut ! DOUBLE SAUT-BOMBE : saute, puis rappuie sur SAUT en l'air : +128 px, une fois par saut (coûte 1 bombe).",
@@ -10404,10 +10418,7 @@ ${[0, 1, 2].map((i) => { const a = (T / 6.2832) * 6.2832 + i * 2.094; return `<c
                         "Un boulder géant va rouler vers toi : saute par-dessus, détruis-le avec 3 bombes, ou esquive !",
                         "A giant boulder is about to roll towards you: jump over it, destroy it with 3 bombs, or dodge!",
                     ],
-                    [
-                        "Pg▲ / Pg▼ : niveau précédent / suivant   •   Échap : reprendre",
-                        "PgUp / PgDn: previous / next level   •   Esc: resume",
-                    ],
+                    ["Échap : reprendre", "Esc: resume"],
                     [
                         "Entrée : changer la touche   •   ← → : colonne   •   Suppr : effacer   •   Échap : retour",
                         "Enter: rebind key   •   ← →: column   •   Del: clear   •   Esc: back",
@@ -10527,10 +10538,6 @@ ${[0, 1, 2].map((i) => { const a = (T / 6.2832) * 6.2832 + i * 2.094; return `<c
                     [
                         "Il est protégé ! Vise sa tête : saute-bombe au-dessus de lui.",
                         "It is protected! Aim for its head: bomb-jump above it.",
-                    ],
-                    [
-                        "Pg▲ / Pg▼ : précédent / suivant",
-                        "PgUp / PgDn: previous / next",
                     ],
                     [
                         "Une relique brille ! Touche-la pour apprendre le SAUT-BOMBE.",
@@ -11162,7 +11169,7 @@ ${[0, 1, 2].map((i) => { const a = (T / 6.2832) * 6.2832 + i * 2.094; return `<c
             const zka = (a) =>
                     CFG.kb[a].some((c) => c && !(a == "j" && c == "ArrowUp") && K[c]) ||
                     !!ZGP[a],
-                zvol = () => (ZM ? CFG.mus : CFG.sfx) / 8;
+                zvol = () => (ZM ? CFG.mus * 0.7 : CFG.sfx) / 8;
             function zvib(ms) {
                 if (!CFG.vib) return;
                 try {
@@ -14577,12 +14584,35 @@ ${[0, 1, 2].map((i) => { const a = (T / 6.2832) * 6.2832 + i * 2.094; return `<c
                 for (let i = 0; i < AMX; i++)
                     zbic(
                         L0 + 16 + i * 16,
-                        T0 + 58,
+                        T0 + 54,
                         5.6,
                         ZBT[kk],
                         i < AM,
                         i == AM && AM < AMX ? AT / RGT : 0,
                     );
+                {
+                    // progression du rechargement : fine ligne sous la rangée de bombes, de la même largeur, toujours visible (même à 0 bombe)
+                    const rx = L0 + 8,
+                        ry = T0 + 64.5,
+                        rw = AMX * 16,
+                        full = AM >= AMX,
+                        rp = full ? 1 : S(0, 1, AT / RGT);
+                    q.fillStyle = AM <= 0 ? "rgba(255,90,70," + (0.22 + 0.16 * Math.sin(fr / 6)).toFixed(2) + ")" : "#ffffff18";
+                    q.beginPath();
+                    q.roundRect(rx, ry, rw, 3, 1.5);
+                    q.fill();
+                    if (rp > 0) {
+                        q.fillStyle = full
+                            ? "#7dffa055"
+                            : zgr(rx, ry, rx + rw, ry, [
+                                  [0, "#ff8a1a"],
+                                  [1, "#ffd23a"],
+                              ]);
+                        q.beginPath();
+                        q.roundRect(rx, ry, Math.max(3, rw * rp), 3, 1.5);
+                        q.fill();
+                    }
+                }
                 q.fillStyle = "#ffffff10";
                 q.beginPath();
                 q.roundRect(L0 + 10, T0 + 71, 124, 20, 10);
@@ -20383,14 +20413,38 @@ ${[0, 1, 2].map((i) => { const a = (T / 6.2832) * 6.2832 + i * 2.094; return `<c
                             q.fillStyle = "#fff9";
                             q.fillRect(px + 12, py, 4, T);
                         } else {
-                            q.fillStyle = "#c8ccd2";
+                            // halo rouge d'avertissement + métal clair cerné de sombre
+                            const sp0 = 0.5 + 0.5 * Math.sin(fr / 14 + px * 0.05);
+                            q.fillStyle = "rgba(255,70,50," + (0.16 + 0.1 * sp0).toFixed(2) + ")";
+                            q.beginPath();
+                            q.ellipse(px + T / 2, py + T - 12, 25, 17, 0, 0, 7);
+                            q.fill();
+                            q.lineJoin = "round";
                             for (let i = 0; i < 3; i++) {
+                                const x0 = px + i * 15;
                                 q.beginPath();
-                                q.moveTo(px + i * 15, py + T);
-                                q.lineTo(px + i * 15 + 15, py + T);
-                                q.lineTo(px + i * 15 + 7.5, py + T - 28);
+                                q.moveTo(x0, py + T);
+                                q.lineTo(x0 + 15, py + T);
+                                q.lineTo(x0 + 7.5, py + T - 28);
+                                q.closePath();
+                                q.fillStyle = "#eef2f8";
                                 q.fill();
+                                q.fillStyle = "#98a2b3";
+                                q.beginPath();
+                                q.moveTo(x0 + 7.5, py + T - 28);
+                                q.lineTo(x0 + 15, py + T);
+                                q.lineTo(x0 + 7.5, py + T);
+                                q.closePath();
+                                q.fill();
+                                q.lineWidth = 2;
+                                q.strokeStyle = "#1b1422";
+                                q.beginPath();
+                                q.moveTo(x0, py + T);
+                                q.lineTo(x0 + 7.5, py + T - 28);
+                                q.lineTo(x0 + 15, py + T);
+                                q.stroke();
                             }
+                            q.lineWidth = 1;
                         }
                     }
                 }
@@ -23483,9 +23537,10 @@ ${[0, 1, 2].map((i) => { const a = (T / 6.2832) * 6.2832 + i * 2.094; return `<c
             function zoDBee(o, sx) {
                 const f = Math.sin(fr * 1.8 + o.ph),
                     d = o.vx >= 0 ? 1 : -1;
+                zhalo(sx, o.y, 24, 0.95);
                 q.save();
                 q.translate(sx, o.y);
-                q.scale(d, 1);
+                q.scale(d * 1.25, 1.25);
                 zoE(-1, -3 - Math.abs(f) * 3, 4, 2, "rgba(255,255,255,.7)", -0.4);
                 zoE(2, -3 - Math.abs(f) * 3, 4, 2, "rgba(255,255,255,.55)", -0.1);
                 zoE(0, 0, 5.5, 3.8, "#ffd23a");
